@@ -510,12 +510,23 @@ axes[0].set_xticks([])
 axes[0].legend(loc="upper left", fontsize=9)
 
 # Aggregate pie
-sizes  = [total_food, total_packing, total_tax, max(total_unacct, 0)]
-clrs   = [c_food, c_pack, c_tax, c_unacct]
-lbls   = [f"Food\n{pct_food:.1f}%", f"Packing\n{pct_packing:.1f}%",
-          f"GST\n{pct_tax:.1f}%", f"Other\n{pct_unacct:.1f}%"]
-axes[1].pie(sizes, labels=lbls, colors=clrs, autopct="₹%.0f",
-            startangle=140, pctdistance=0.75)
+sizes      = [total_food, total_packing, total_tax, max(total_unacct, 0)]
+clrs       = [c_food, c_pack, c_tax, c_unacct]
+legend_lbl = [
+    f"Food          ₹{total_food:.0f}",
+    f"Packing       ₹{total_packing:.0f}",
+    f"GST           ₹{total_tax:.0f}",
+    f"Other         ₹{max(total_unacct, 0):.0f}",
+]
+wedges, _, autotexts = axes[1].pie(
+    sizes, colors=clrs, autopct="%1.1f%%",
+    startangle=140, pctdistance=0.75
+)
+for at in autotexts:
+    at.set_fontsize(10)
+axes[1].legend(wedges, legend_lbl, title="Component",
+               loc="lower center", bbox_to_anchor=(0.5, -0.18),
+               fontsize=9, frameon=True)
 axes[1].set_title("Overall Spend Composition")
 
 plt.tight_layout()

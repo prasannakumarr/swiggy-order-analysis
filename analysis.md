@@ -2,7 +2,7 @@
 
 **Dataset:** 44 delivered orders · 102 items
 **Period:** 09 May 2025 → 25 Apr 2026
-**Generated:** 2026-05-06 11:23
+**Generated:** 2026-05-06 11:25
 
 > ⚠️ **Statistical caveat:** n=44 is a small sample.
 > All observations are descriptive only — patterns here reflect recent
