@@ -1,0 +1,133 @@
+import sqlite3
+import time
+
+from auth import request_otp, verify_otp
+
+ORDER_URL = "https://www.swiggy.com/dapi/order/all"
+DB_PATH = "swiggy.db"
+PAGE_DELAY = 1.5  # seconds between API calls
+
+
+# ---------------------------------------------------------------------------
+# Fetch orders
+# ---------------------------------------------------------------------------
+
+def fetch_page(session, offset_id=None):
+    url = ORDER_URL if offset_id is None else f"{ORDER_URL}?order_id={offset_id}"
+    resp = session.get(url)
+    resp.raise_for_status()
+    return resp.json().get("data", {})
+
+
+def fetch_all_orders(session):
+    data = fetch_page(session)
+    orders = data.get("orders", [])
+    total = data.get("total_orders", 0)
+    print(f"Total orders on account: {total}")
+
+    if not orders:
+        return []
+
+    all_orders = list(orders)
+
+    while len(orders) > 0:
+        offset_id = orders[-1]["order_id"]
+        time.sleep(PAGE_DELAY)
+        data = fetch_page(session, offset_id)
+        orders = data.get("orders", [])
+        all_orders.extend(orders)
+        print(f"  Fetched {len(all_orders)} / {total}", end="\r")
+
+    print()
+    return all_orders
+
+
+# ---------------------------------------------------------------------------
+# Database
+# ---------------------------------------------------------------------------
+
+def init_db(conn):
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS orders (
+            order_id        TEXT PRIMARY KEY,
+            order_total     REAL,
+            restaurant_name TEXT,
+            order_time      TEXT,
+            order_status    TEXT,
+            rain_mode       BOOLEAN,
+            on_time         BOOLEAN
+        );
+
+        CREATE TABLE IF NOT EXISTS order_items (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id    TEXT,
+            item_name   TEXT,
+            is_veg      BOOLEAN,
+            FOREIGN KEY (order_id) REFERENCES orders(order_id)
+        );
+    """)
+    conn.commit()
+
+
+def save_orders(conn, raw_orders):
+    inserted_orders = 0
+    inserted_items = 0
+
+    for o in raw_orders:
+        if o.get("order_status") != "Delivered":
+            continue
+
+        order_id = str(o.get("order_id"))
+        try:
+            conn.execute(
+                """INSERT OR IGNORE INTO orders
+                   (order_id, order_total, restaurant_name, order_time, order_status, rain_mode, on_time)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    order_id,
+                    o.get("order_total"),
+                    o.get("restaurant_name"),
+                    o.get("order_time"),
+                    o.get("order_status"),
+                    o.get("rain_mode", False),
+                    o.get("on_time", True),
+                ),
+            )
+            inserted_orders += conn.execute("SELECT changes()").fetchone()[0]
+        except sqlite3.Error as e:
+            print(f"  Skipping order {order_id}: {e}")
+
+        for item in o.get("order_items", []):
+            try:
+                conn.execute(
+                    "INSERT INTO order_items (order_id, item_name, is_veg) VALUES (?, ?, ?)",
+                    (order_id, item.get("name"), item.get("is_veg")),
+                )
+                inserted_items += 1
+            except sqlite3.Error as e:
+                print(f"  Skipping item in order {order_id}: {e}")
+
+    conn.commit()
+    return inserted_orders, inserted_items
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    mobile = input("Enter your Swiggy-registered mobile number: ").strip()
+
+    session = request_otp(mobile)
+    otp = input("Enter OTP: ").strip()
+    session = verify_otp(session, otp)
+
+    print("Fetching orders...")
+    raw_orders = fetch_all_orders(session)
+    print(f"Downloaded {len(raw_orders)} orders (including non-delivered).")
+
+    with sqlite3.connect(DB_PATH) as conn:
+        init_db(conn)
+        orders_saved, items_saved = save_orders(conn, raw_orders)
+
+    print(f"Saved {orders_saved} new orders and {items_saved} items to {DB_PATH}.")
