@@ -1,13 +1,42 @@
-import getpass
+import os
 import sqlite3
 import time
-
-from auth import request_otp, verify_otp
 
 ORDER_URL = "https://www.swiggy.com/dapi/order/all"
 DB_PATH = "swiggy.db"
 PAGE_DELAY = 1.5  # seconds between API calls
 TIMEOUT = 20  # seconds
+
+
+# ---------------------------------------------------------------------------
+# Session
+# ---------------------------------------------------------------------------
+
+def load_cookie_string(env_path=".env"):
+    """Read SWIGGY_COOKIE from .env file. Returns the raw cookie header string."""
+    if not os.path.exists(env_path):
+        raise FileNotFoundError(
+            f"{env_path} not found. Copy .env.example to .env and fill in your cookie."
+        )
+    with open(env_path) as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("SWIGGY_COOKIE="):
+                return line.partition("=")[2].strip()
+    raise ValueError("SWIGGY_COOKIE not found in .env")
+
+
+def make_session(cookie_string):
+    import requests
+    s = requests.Session()
+    s.headers.update({
+        "user-agent": (
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36"
+        ),
+        "Cookie": cookie_string,
+    })
+    return s
 
 
 # ---------------------------------------------------------------------------
@@ -120,11 +149,8 @@ def save_orders(conn, raw_orders):
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    mobile = input("Enter your Swiggy-registered mobile number: ").strip()
-
-    session = request_otp(mobile)
-    otp = getpass.getpass("Enter OTP: ").strip()
-    session = verify_otp(session, otp)
+    cookie_string = load_cookie_string()
+    session = make_session(cookie_string)
 
     print("Fetching orders...")
     raw_orders = fetch_all_orders(session)
