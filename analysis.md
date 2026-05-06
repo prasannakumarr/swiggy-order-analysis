@@ -2,7 +2,7 @@
 
 **Dataset:** 44 delivered orders · 102 items
 **Period:** 09 May 2025 → 25 Apr 2026
-**Generated:** 2026-05-06 10:32
+**Generated:** 2026-05-06 11:20
 
 > ⚠️ **Statistical caveat:** n=44 is a small sample.
 > All observations are descriptive only — patterns here reflect recent
@@ -172,5 +172,142 @@ are **not** reflected in this field — actual savings may be higher.
 Interpret total discount as a lower bound.
 
 ![](charts/05_discount_analysis.png)
+
+---
+
+## 6. Order Value Decomposition
+
+| Component | Total (₹) | Share (%) |
+| --- | --- | --- |
+| Food (subtotal) | ₹20650.10 | 97.2% |
+| Packing Charges | ₹866.96 | 4.1% |
+| GST | ₹934.99 | 4.4% |
+| Other / Unaccounted | ₹-1215.05 | -5.7% |
+
+**Observation:** Food (subtotal) accounts for 97.2% of total spend (₹20650).
+Packing charges contribute 4.1% (₹867) and GST 4.4%
+(₹935). The remaining -5.7% (₹-1215) is unaccounted
+at item level — likely delivery fees or platform charges applied at the order level.
+
+**Interpretation:** The bulk of spend is food cost — fees and taxes are a relatively small add-on in this dataset.
+The "Other" component, if large, warrants checking whether delivery fees are being
+captured in the raw order data but not at the item level.
+
+⚠️ `subtotal` at item level = base_price × quantity, before discounts.
+The decomposition uses pre-discount food cost — actual food paid (`final_price` sum)
+would be lower. This shows where the list-price money goes, not the discounted amount.
+⚠️ Unaccounted amount may be negative for some orders if discounts reduce item totals
+below the captured order_total — treat it as a reconciliation residual, not real spend.
+
+![](charts/06_order_decomposition.png)
+
+---
+
+## 7. Spending Trend Over Time
+
+| Month | Total Spend (₹) | Orders | Avg Order (₹) | Cumulative (₹) |
+| --- | --- | --- | --- | --- |
+| 2025-05 | 2459.0 | 6 | 409.83 | 2459.0 |
+| 2025-06 | 1568.0 | 4 | 392.0 | 4027.0 |
+| 2025-07 | 3458.0 | 6 | 576.33 | 7485.0 |
+| 2025-08 | 3621.0 | 6 | 603.5 | 11106.0 |
+| 2025-09 | 805.0 | 2 | 402.5 | 11911.0 |
+| 2025-10 | 779.0 | 1 | 779.0 | 12690.0 |
+| 2025-11 | 1774.0 | 4 | 443.5 | 14464.0 |
+| 2025-12 | 2094.0 | 5 | 418.8 | 16558.0 |
+| 2026-01 | 807.0 | 2 | 403.5 | 17365.0 |
+| 2026-02 | 1266.0 | 2 | 633.0 | 18631.0 |
+| 2026-03 | 1499.0 | 3 | 499.67 | 20130.0 |
+| 2026-04 | 1107.0 | 3 | 369.0 | 21237.0 |
+
+**Observation:** Monthly spend shows a downward trend from the first to the last month.
+2025-05 had the most orders (6)
+and 2025-08 had the highest total spend
+(₹3621).
+
+**Interpretation:** A downward trend may reflect growing home cooking, reduced disposable income, or the data simply capturing a wind-down period. Check whether order frequency or order size (avg order value) drove the drop.
+
+⚠️ This dataset covers only the last ~45 orders accessible via the web API.
+The trend reflects a short window (12 months) and may not represent
+long-term behaviour. Interpret month-on-month changes with caution given low
+order counts per month (avg 3 orders/month).
+
+![](charts/07_spending_trend.png)
+
+---
+
+## 8. Discount Effectiveness by Category
+
+| Category | Items Ordered | Avg Base Price (₹) | Avg Final Price (₹) | Discount % |
+| --- | --- | --- | --- | --- |
+| Breads & Rice | 1 | 97.0 | 84.0 | 56.7 |
+| Navratri Fasting Ala-Carte | 1 | 197.0 | 99.0 | 49.7 |
+| Chai | 1 | 148.0 | 88.63 | 40.1 |
+| Feeling Sandwiched | 1 | 176.0 | 105.38 | 40.1 |
+| Fried Rice | 1 | 290.0 | 189.31 | 34.7 |
+| Signature Bowls - Wedding Specials | 1 | 408.0 | 268.0 | 34.3 |
+| Classic Bowls | 3 | 209.0 | 150.17 | 28.1 |
+| Snakes | 1 | 121.0 | 89.0 | 26.4 |
+| Stuffed Paratha combo | 1 | 164.0 | 123.41 | 24.8 |
+| Rice Combo | 1 | 139.0 | 104.6 | 24.7 |
+| Desserts | 2 | 99.0 | 75.52 | 23.7 |
+| Biryani Combo | 2 | 199.0 | 155.91 | 21.7 |
+| Parotta Combo | 3 | 229.0 | 182.84 | 20.2 |
+| Breads | 11 | 55.27 | 67.19 | 20.0 |
+| Main Course Curries | 4 | 182.5 | 146.66 | 19.6 |
+| Dosa- Combo | 3 | 229.0 | 184.31 | 19.5 |
+| BIRYANI VARIETY | 2 | 417.0 | 337.76 | 19.0 |
+| Chinese Bowl | 3 | 300.0 | 243.46 | 18.8 |
+| Chappathi Combo | 2 | 199.0 | 164.84 | 17.2 |
+| Korean Fried Rice Combo | 1 | 279.0 | 231.11 | 17.2 |
+| Soup | 1 | 165.0 | 136.62 | 17.2 |
+| Lip Smacking Starters | 3 | 311.67 | 258.33 | 17.1 |
+| BREADS & PAROTTAS | 2 | 54.5 | 65.69 | 16.8 |
+| Value Bowl | 1 | 249.0 | 207.05 | 16.8 |
+| Briyani (from The Original Kitchen Of Ambur) | 2 | 424.5 | 354.5 | 16.5 |
+| Non-Veg Curries | 1 | 297.0 | 249.0 | 16.2 |
+| Chinese | 1 | 290.0 | 244.06 | 15.8 |
+| Chicken Main Course | 1 | 400.0 | 337.5 | 15.6 |
+| Chicken Dry & Gravy | 1 | 400.0 | 337.5 | 15.6 |
+| Indian Breads (from The Clay Oven) | 1 | 95.0 | 80.25 | 15.5 |
+| Signature Bowls | 2 | 408.0 | 347.39 | 14.9 |
+| Starters | 5 | 81.2 | 73.62 | 9.3 |
+| Beverages | 5 | 131.62 | 120.9 | 8.1 |
+| Kulambu With Curry Variety | 4 | 92.25 | 86.85 | 5.9 |
+| Chaat Varieties | 1 | 125.0 | 125.0 | 0.0 |
+| DOSA | 1 | 160.0 | 160.0 | 0.0 |
+| Chicken Biryani | 1 | 319.0 | 319.0 | 0.0 |
+| Chicken Boneless Biryani | 1 | 379.0 | 379.0 | 0.0 |
+| Chettinad Varieties | 2 | 115.0 | 115.0 | 0.0 |
+| Faloodas | 1 | 270.0 | 270.0 | 0.0 |
+| Evening Specials | 1 | 105.0 | 105.0 | 0.0 |
+| Flavour Fun Range | 1 | 278.0 | 278.0 | 0.0 |
+| Fruit Juices | 1 | 263.25 | 263.25 | 0.0 |
+| Main Course | 2 | 215.0 | 215.0 | 0.0 |
+| Legendary Andhra Meals | 5 | 297.0 | 297.0 | 0.0 |
+| IDLI | 1 | 180.0 | 180.0 | 0.0 |
+| Noodles | 1 | 290.0 | 290.0 | 0.0 |
+| Savorie 250 Gms | 2 | 145.0 | 145.0 | 0.0 |
+| Sandwiches | 1 | 195.75 | 195.75 | 0.0 |
+| Rice Bowls | 2 | 287.0 | 287.0 | 0.0 |
+| Special's | 3 | 163.33 | 163.33 | 0.0 |
+
+**Observation:** 'Breads & Rice' receives the highest discount
+at 56.7% off subtotal.
+17 categories — Chaat Varieties, DOSA, Chicken Biryani, Chicken Boneless Biryani, Chettinad Varieties... —
+are never discounted.
+
+**Interpretation:** Categories with consistent discounts are where Swiggy promotions
+are targeted — often staples or high-competition items (rice bowls, biryani).
+Categories with zero discounts are either low-volume items with no active offers
+or premium items restaurants protect from discounting.
+If your most-ordered categories are never discounted, you're paying full menu price
+every time — worth checking competitor restaurants for the same dish at lower price.
+
+⚠️ Discount % is calculated as item_total_discount / subtotal at item level.
+Categories with only 1–2 items ordered may show extreme values (100% or 0%)
+that are not representative — check the "Items Ordered" column before drawing conclusions.
+
+![](charts/08_discount_by_category.png)
 
 ---

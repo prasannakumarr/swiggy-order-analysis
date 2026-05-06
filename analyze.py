@@ -449,6 +449,266 @@ Interpret total discount as a lower bound.
 """)
 
 
+# ===========================================================================
+# 6. ORDER VALUE DECOMPOSITION
+# ===========================================================================
+
+decomp = (df_items
+          .groupby("order_id")
+          .agg(food=("subtotal", "sum"),
+               packing=("packing_charges", "sum"),
+               tax=("gst", "sum"))
+          .reset_index())
+decomp = decomp.merge(df_orders[["order_id", "order_total", "order_time"]], on="order_id")
+decomp = decomp.sort_values("order_time").reset_index(drop=True)
+decomp["unaccounted"] = (decomp["order_total"]
+                         - decomp["food"]
+                         - decomp["packing"]
+                         - decomp["tax"]).round(2)
+
+total_food     = decomp["food"].sum()
+total_packing  = decomp["packing"].sum()
+total_tax      = decomp["tax"].sum()
+total_unacct   = decomp["unaccounted"].sum()
+grand_total    = decomp["order_total"].sum()
+
+pct_food    = total_food    / grand_total * 100
+pct_packing = total_packing / grand_total * 100
+pct_tax     = total_tax     / grand_total * 100
+pct_unacct  = total_unacct  / grand_total * 100
+
+decomp_summary = pd.DataFrame({
+    "Component":      ["Food (subtotal)", "Packing Charges", "GST", "Other / Unaccounted"],
+    "Total (₹)":      [f"₹{total_food:.2f}", f"₹{total_packing:.2f}",
+                        f"₹{total_tax:.2f}", f"₹{total_unacct:.2f}"],
+    "Share (%)":      [f"{pct_food:.1f}%", f"{pct_packing:.1f}%",
+                        f"{pct_tax:.1f}%", f"{pct_unacct:.1f}%"],
+})
+
+fig, axes = plt.subplots(1, 2, figsize=(15, 6))
+fig.suptitle(f"Order Value Decomposition  (n={n_orders})", fontweight="bold")
+
+# Stacked bar per order (sorted by date)
+labels   = [f"#{i+1}" for i in range(len(decomp))]
+x        = np.arange(len(decomp))
+width    = 0.7
+c_food, c_pack, c_tax, c_unacct = "#4C9BE8", "#F4A261", "#E76F51", "#A8DADC"
+
+p1 = axes[0].bar(x, decomp["food"],        width, label="Food",     color=c_food)
+p2 = axes[0].bar(x, decomp["packing"],     width, bottom=decomp["food"],
+                  label="Packing", color=c_pack)
+p3 = axes[0].bar(x, decomp["tax"],         width,
+                  bottom=decomp["food"] + decomp["packing"],
+                  label="GST", color=c_tax)
+p4 = axes[0].bar(x, decomp["unaccounted"], width,
+                  bottom=decomp["food"] + decomp["packing"] + decomp["tax"],
+                  label="Other", color=c_unacct)
+axes[0].set_xlabel("Order (chronological)")
+axes[0].set_ylabel("Amount (₹)")
+axes[0].set_title("Per-Order Cost Breakdown")
+axes[0].set_xticks([])
+axes[0].legend(loc="upper left", fontsize=9)
+
+# Aggregate pie
+sizes  = [total_food, total_packing, total_tax, max(total_unacct, 0)]
+clrs   = [c_food, c_pack, c_tax, c_unacct]
+lbls   = [f"Food\n{pct_food:.1f}%", f"Packing\n{pct_packing:.1f}%",
+          f"GST\n{pct_tax:.1f}%", f"Other\n{pct_unacct:.1f}%"]
+axes[1].pie(sizes, labels=lbls, colors=clrs, autopct="₹%.0f",
+            startangle=140, pctdistance=0.75)
+axes[1].set_title("Overall Spend Composition")
+
+plt.tight_layout()
+chart6 = save(fig, "06_order_decomposition.png")
+
+section(f"""## 6. Order Value Decomposition
+
+{md_table(decomp_summary)}
+
+**Observation:** Food (subtotal) accounts for {pct_food:.1f}% of total spend (₹{total_food:.0f}).
+Packing charges contribute {pct_packing:.1f}% (₹{total_packing:.0f}) and GST {pct_tax:.1f}%
+(₹{total_tax:.0f}). The remaining {pct_unacct:.1f}% (₹{total_unacct:.0f}) is unaccounted
+at item level — likely delivery fees or platform charges applied at the order level.
+
+**Interpretation:** {"Packing charges and GST together form a non-trivial surcharge on top of menu prices — effectively increasing your bill beyond what item prices suggest. This is the hidden cost of delivery." if (pct_packing + pct_tax) > 10 else "The bulk of spend is food cost — fees and taxes are a relatively small add-on in this dataset."}
+The "Other" component, if large, warrants checking whether delivery fees are being
+captured in the raw order data but not at the item level.
+
+⚠️ `subtotal` at item level = base_price × quantity, before discounts.
+The decomposition uses pre-discount food cost — actual food paid (`final_price` sum)
+would be lower. This shows where the list-price money goes, not the discounted amount.
+⚠️ Unaccounted amount may be negative for some orders if discounts reduce item totals
+below the captured order_total — treat it as a reconciliation residual, not real spend.
+
+![]({chart6})
+
+---
+""")
+
+
+# ===========================================================================
+# 7. SPENDING TREND OVER TIME
+# ===========================================================================
+
+monthly = (df_orders
+           .groupby("month_year")
+           .agg(total=("order_total", "sum"),
+                count=("order_id", "count"),
+                avg=("order_total", "mean"))
+           .reset_index()
+           .rename(columns={"month_year": "Month", "total": "Total Spend (₹)",
+                             "count": "Orders", "avg": "Avg Order (₹)"}))
+monthly["Total Spend (₹)"] = monthly["Total Spend (₹)"].round(2)
+monthly["Avg Order (₹)"]   = monthly["Avg Order (₹)"].round(2)
+monthly["Cumulative (₹)"]  = monthly["Total Spend (₹)"].cumsum().round(2)
+
+# Rolling mean (5-order window) on chronologically sorted orders
+df_orders_sorted = df_orders.sort_values("order_time").reset_index(drop=True)
+df_orders_sorted["rolling_mean"] = (df_orders_sorted["order_total"]
+                                    .rolling(window=5, min_periods=1).mean())
+
+fig, axes = plt.subplots(2, 1, figsize=(13, 9))
+fig.suptitle("Spending Trend Over Time", fontweight="bold")
+
+# Monthly bars + cumulative line
+ax2 = axes[0].twinx()
+bars = axes[0].bar(monthly["Month"], monthly["Total Spend (₹)"],
+                   color="steelblue", alpha=0.7, label="Monthly Spend")
+ax2.plot(monthly["Month"], monthly["Cumulative (₹)"],
+         color="red", marker="o", linewidth=2, label="Cumulative")
+axes[0].set_xlabel("")
+axes[0].set_ylabel("Monthly Spend (₹)", color="steelblue")
+ax2.set_ylabel("Cumulative Spend (₹)", color="red")
+axes[0].set_title("Monthly Spend + Cumulative Total")
+plt.setp(axes[0].xaxis.get_majorticklabels(), rotation=30, ha="right")
+axes[0].legend(loc="upper left")
+ax2.legend(loc="upper center")
+for bar, val in zip(bars, monthly["Total Spend (₹)"]):
+    axes[0].text(bar.get_x() + bar.get_width()/2, bar.get_height() + 20,
+                 f"₹{val:.0f}", ha="center", fontsize=8)
+
+# Order-level scatter + rolling mean
+axes[1].scatter(range(len(df_orders_sorted)), df_orders_sorted["order_total"],
+                color="steelblue", alpha=0.5, s=40, label="Individual order")
+axes[1].plot(range(len(df_orders_sorted)), df_orders_sorted["rolling_mean"],
+             color="red", linewidth=2, label="5-order rolling mean")
+axes[1].set_xlabel("Order sequence (oldest → newest)")
+axes[1].set_ylabel("Order Total (₹)")
+axes[1].set_title("Order-Level Spend with Rolling Mean (window=5)")
+axes[1].legend()
+
+plt.tight_layout()
+chart7 = save(fig, "07_spending_trend.png")
+
+spend_direction = ("upward" if monthly["Total Spend (₹)"].iloc[-1] >
+                   monthly["Total Spend (₹)"].iloc[0] else "downward")
+most_active_month = monthly.loc[monthly["Orders"].idxmax(), "Month"]
+highest_month     = monthly.loc[monthly["Total Spend (₹)"].idxmax(), "Month"]
+
+section(f"""## 7. Spending Trend Over Time
+
+{md_table(monthly)}
+
+**Observation:** Monthly spend shows a {spend_direction} trend from the first to the last month.
+{most_active_month} had the most orders ({monthly.loc[monthly['Orders'].idxmax(), 'Orders']})
+and {highest_month} had the highest total spend
+(₹{monthly['Total Spend (₹)'].max():.0f}).
+
+**Interpretation:** {"An upward trend may reflect growing reliance on food delivery, lifestyle changes, or increased household size. Cross-check against the month with highest avg order value — a spike there suggests fewer but more expensive orders rather than more frequent ordering." if spend_direction == "upward" else "A downward trend may reflect growing home cooking, reduced disposable income, or the data simply capturing a wind-down period. Check whether order frequency or order size (avg order value) drove the drop."}
+
+⚠️ This dataset covers only the last ~45 orders accessible via the web API.
+The trend reflects a short window ({len(monthly)} months) and may not represent
+long-term behaviour. Interpret month-on-month changes with caution given low
+order counts per month (avg {n_orders // max(len(monthly), 1)} orders/month).
+
+![]({chart7})
+
+---
+""")
+
+
+# ===========================================================================
+# 8. DISCOUNT EFFECTIVENESS BY CATEGORY
+# ===========================================================================
+
+cat_disc = (df_items
+            .groupby("category")
+            .agg(
+                items=("item_name", "count"),
+                avg_base=("base_price", "mean"),
+                avg_final=("final_price", "mean"),
+                total_discount=("item_total_discount", "sum"),
+                total_subtotal=("subtotal", "sum"),
+            )
+            .reset_index())
+cat_disc["discount_pct"] = (cat_disc["total_discount"] /
+                             cat_disc["total_subtotal"] * 100).round(1)
+cat_disc["avg_base"]     = cat_disc["avg_base"].round(2)
+cat_disc["avg_final"]    = cat_disc["avg_final"].round(2)
+cat_disc = cat_disc.sort_values("discount_pct", ascending=False)
+
+cat_table = cat_disc.rename(columns={
+    "category": "Category", "items": "Items Ordered",
+    "avg_base": "Avg Base Price (₹)", "avg_final": "Avg Final Price (₹)",
+    "discount_pct": "Discount %",
+}).drop(columns=["total_discount", "total_subtotal"])
+
+never_discounted = cat_disc[cat_disc["discount_pct"] == 0]["category"].tolist()
+most_discounted  = cat_disc.iloc[0]
+
+fig, axes = plt.subplots(1, 2, figsize=(15, 6))
+fig.suptitle("Discount Effectiveness by Food Category", fontweight="bold")
+
+# Discount % per category
+top_cats = cat_disc[cat_disc["discount_pct"] > 0].sort_values("discount_pct")
+axes[0].barh(top_cats["category"], top_cats["discount_pct"], color="mediumseagreen")
+for i, v in enumerate(top_cats["discount_pct"]):
+    axes[0].text(v + 0.3, i, f"{v}%", va="center", fontsize=9)
+axes[0].set_xlabel("Discount % (of subtotal)")
+axes[0].set_title("Categories with Discounts")
+axes[0].set_xlim(0, top_cats["discount_pct"].max() * 1.2)
+
+# Base vs final price per category (all categories)
+cat_price = cat_disc.sort_values("avg_base", ascending=False).head(12)
+x = np.arange(len(cat_price))
+w = 0.35
+axes[1].bar(x - w/2, cat_price["avg_base"],  w, label="Base Price",  color="#4C9BE8")
+axes[1].bar(x + w/2, cat_price["avg_final"], w, label="Final Price", color="#E76F51")
+axes[1].set_xticks(x)
+axes[1].set_xticklabels(cat_price["category"], rotation=40, ha="right", fontsize=8)
+axes[1].set_ylabel("Avg Price per Item (₹)")
+axes[1].set_title("Base vs Final Price by Category")
+axes[1].legend()
+
+plt.tight_layout()
+chart8 = save(fig, "08_discount_by_category.png")
+
+section(f"""## 8. Discount Effectiveness by Category
+
+{md_table(cat_table)}
+
+**Observation:** '{most_discounted['category']}' receives the highest discount
+at {most_discounted['discount_pct']}% off subtotal.
+{len(never_discounted)} categories — {', '.join(never_discounted[:5])}{"..." if len(never_discounted) > 5 else ""} —
+are never discounted.
+
+**Interpretation:** Categories with consistent discounts are where Swiggy promotions
+are targeted — often staples or high-competition items (rice bowls, biryani).
+Categories with zero discounts are either low-volume items with no active offers
+or premium items restaurants protect from discounting.
+If your most-ordered categories are never discounted, you're paying full menu price
+every time — worth checking competitor restaurants for the same dish at lower price.
+
+⚠️ Discount % is calculated as item_total_discount / subtotal at item level.
+Categories with only 1–2 items ordered may show extreme values (100% or 0%)
+that are not representative — check the "Items Ordered" column before drawing conclusions.
+
+![]({chart8})
+
+---
+""")
+
+
 # ---------------------------------------------------------------------------
 # Write analysis.md
 # ---------------------------------------------------------------------------
