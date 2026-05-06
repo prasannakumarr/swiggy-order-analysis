@@ -94,8 +94,7 @@ def init_db(conn):
             order_id    TEXT,
             item_name   TEXT,
             is_veg      BOOLEAN,
-            FOREIGN KEY (order_id) REFERENCES orders(order_id),
-            UNIQUE (order_id, item_name)
+            FOREIGN KEY (order_id) REFERENCES orders(order_id)
         );
     """)
     conn.commit()
@@ -111,7 +110,7 @@ def save_orders(conn, raw_orders):
 
         order_id = str(o.get("order_id"))
         try:
-            conn.execute(
+            cur = conn.execute(
                 """INSERT OR IGNORE INTO orders
                    (order_id, order_total, restaurant_name, order_time, order_status, rain_mode, on_time)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -125,20 +124,23 @@ def save_orders(conn, raw_orders):
                     o.get("on_time", True),
                 ),
             )
-            inserted_orders += conn.execute("SELECT changes()").fetchone()[0]
         except sqlite3.Error as e:
             print(f"  Skipping order {order_id}: {e}")
+            continue
 
-        if inserted_orders > 0:
-            for item in o.get("order_items", []):
-                try:
-                    conn.execute(
-                        "INSERT OR IGNORE INTO order_items (order_id, item_name, is_veg) VALUES (?, ?, ?)",
-                        (order_id, item.get("name"), item.get("is_veg")),
-                    )
-                    inserted_items += conn.execute("SELECT changes()").fetchone()[0]
-                except sqlite3.Error as e:
-                    print(f"  Skipping item in order {order_id}: {e}")
+        if cur.rowcount == 0:
+            continue  # order already in DB, skip its items entirely
+
+        inserted_orders += 1
+        for item in o.get("order_items", []):
+            try:
+                conn.execute(
+                    "INSERT INTO order_items (order_id, item_name, is_veg) VALUES (?, ?, ?)",
+                    (order_id, item.get("name"), item.get("is_veg")),
+                )
+                inserted_items += 1
+            except sqlite3.Error as e:
+                print(f"  Skipping item in order {order_id}: {e}")
 
     conn.commit()
     return inserted_orders, inserted_items
