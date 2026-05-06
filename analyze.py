@@ -670,32 +670,32 @@ cat_table = (cat_disc
 never_discounted = cat_disc[cat_disc["discount_pct"] == 0]["category"].tolist()
 most_discounted  = cat_disc.iloc[0]
 
-fig, axes = plt.subplots(1, 2, figsize=(15, 6))
-fig.suptitle("Discount Effectiveness by Food Category", fontweight="bold")
-
-# Discount % per category
+# Chart 8a — Discount % per category
 top_cats = cat_disc[cat_disc["discount_pct"] > 0].sort_values("discount_pct")
-axes[0].barh(top_cats["category"], top_cats["discount_pct"], color="mediumseagreen")
+fig8a, ax = plt.subplots(figsize=(10, max(4, len(top_cats) * 0.5)))
+ax.barh(top_cats["category"], top_cats["discount_pct"], color="mediumseagreen")
 for i, v in enumerate(top_cats["discount_pct"]):
-    axes[0].text(v + 0.3, i, f"{v}%", va="center", fontsize=9)
-axes[0].set_xlabel("Discount % (of subtotal)")
-axes[0].set_title("Categories with Discounts")
-axes[0].set_xlim(0, top_cats["discount_pct"].max() * 1.2)
+    ax.text(v + 0.3, i, f"{v}%", va="center", fontsize=9)
+ax.set_xlabel("Discount % (of subtotal)")
+ax.set_title("Discount % by Food Category", fontweight="bold")
+ax.set_xlim(0, top_cats["discount_pct"].max() * 1.25)
+plt.tight_layout()
+chart8a = save(fig8a, "08a_discount_pct_by_category.png")
 
-# Base vs final price per category (all categories)
+# Chart 8b — Base vs Final price per category
 cat_price = cat_disc.sort_values("avg_base", ascending=False).head(12)
 x = np.arange(len(cat_price))
 w = 0.35
-axes[1].bar(x - w/2, cat_price["avg_base"],  w, label="Base Price",  color="#4C9BE8")
-axes[1].bar(x + w/2, cat_price["avg_final"], w, label="Final Price", color="#E76F51")
-axes[1].set_xticks(x)
-axes[1].set_xticklabels(cat_price["category"], rotation=40, ha="right", fontsize=8)
-axes[1].set_ylabel("Avg Price per Item (₹)")
-axes[1].set_title("Base vs Final Price by Category")
-axes[1].legend()
-
+fig8b, ax = plt.subplots(figsize=(12, 5))
+ax.bar(x - w/2, cat_price["avg_base"],  w, label="Base Price",  color="#4C9BE8")
+ax.bar(x + w/2, cat_price["avg_final"], w, label="Final Price", color="#E76F51")
+ax.set_xticks(x)
+ax.set_xticklabels(cat_price["category"], rotation=35, ha="right", fontsize=9)
+ax.set_ylabel("Avg Price per Item (₹)")
+ax.set_title("Base vs Final Price by Category", fontweight="bold")
+ax.legend(fontsize=10)
 plt.tight_layout()
-chart8 = save(fig, "08_discount_by_category.png")
+chart8b = save(fig8b, "08b_base_vs_final_price.png")
 
 section(f"""## 8. Discount Effectiveness by Category
 
@@ -717,7 +717,9 @@ every time — worth checking competitor restaurants for the same dish at lower 
 Categories with only 1–2 items ordered may show extreme values (100% or 0%)
 that are not representative — check the "Items Ordered" column before drawing conclusions.
 
-![]({chart8})
+![]({chart8a})
+
+![]({chart8b})
 
 ---
 """)
