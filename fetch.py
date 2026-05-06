@@ -1,3 +1,4 @@
+import getpass
 import sqlite3
 import time
 
@@ -6,6 +7,7 @@ from auth import request_otp, verify_otp
 ORDER_URL = "https://www.swiggy.com/dapi/order/all"
 DB_PATH = "swiggy.db"
 PAGE_DELAY = 1.5  # seconds between API calls
+TIMEOUT = 20  # seconds
 
 
 # ---------------------------------------------------------------------------
@@ -14,7 +16,7 @@ PAGE_DELAY = 1.5  # seconds between API calls
 
 def fetch_page(session, offset_id=None):
     url = ORDER_URL if offset_id is None else f"{ORDER_URL}?order_id={offset_id}"
-    resp = session.get(url)
+    resp = session.get(url, timeout=TIMEOUT)
     resp.raise_for_status()
     return resp.json().get("data", {})
 
@@ -63,7 +65,8 @@ def init_db(conn):
             order_id    TEXT,
             item_name   TEXT,
             is_veg      BOOLEAN,
-            FOREIGN KEY (order_id) REFERENCES orders(order_id)
+            FOREIGN KEY (order_id) REFERENCES orders(order_id),
+            UNIQUE (order_id, item_name)
         );
     """)
     conn.commit()
@@ -97,15 +100,16 @@ def save_orders(conn, raw_orders):
         except sqlite3.Error as e:
             print(f"  Skipping order {order_id}: {e}")
 
-        for item in o.get("order_items", []):
-            try:
-                conn.execute(
-                    "INSERT INTO order_items (order_id, item_name, is_veg) VALUES (?, ?, ?)",
-                    (order_id, item.get("name"), item.get("is_veg")),
-                )
-                inserted_items += 1
-            except sqlite3.Error as e:
-                print(f"  Skipping item in order {order_id}: {e}")
+        if inserted_orders > 0:
+            for item in o.get("order_items", []):
+                try:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO order_items (order_id, item_name, is_veg) VALUES (?, ?, ?)",
+                        (order_id, item.get("name"), item.get("is_veg")),
+                    )
+                    inserted_items += conn.execute("SELECT changes()").fetchone()[0]
+                except sqlite3.Error as e:
+                    print(f"  Skipping item in order {order_id}: {e}")
 
     conn.commit()
     return inserted_orders, inserted_items
@@ -119,7 +123,7 @@ if __name__ == "__main__":
     mobile = input("Enter your Swiggy-registered mobile number: ").strip()
 
     session = request_otp(mobile)
-    otp = input("Enter OTP: ").strip()
+    otp = getpass.getpass("Enter OTP: ").strip()
     session = verify_otp(session, otp)
 
     print("Fetching orders...")
