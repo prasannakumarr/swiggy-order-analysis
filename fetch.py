@@ -90,10 +90,24 @@ def init_db(conn):
         );
 
         CREATE TABLE IF NOT EXISTS order_items (
-            id          INTEGER PRIMARY KEY AUTOINCREMENT,
-            order_id    TEXT,
-            item_name   TEXT,
-            is_veg      BOOLEAN,
+            id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id             TEXT,
+            item_name            TEXT,
+            is_veg               BOOLEAN,
+            quantity             INTEGER,
+            meal_quantity        INTEGER,
+            base_price           REAL,
+            final_price          REAL,
+            subtotal             REAL,
+            total                REAL,
+            effective_item_price REAL,
+            item_total_discount  REAL,
+            packing_charges      REAL,
+            gst                  REAL,
+            service_charges      REAL,
+            service_tax          REAL,
+            category             TEXT,
+            veg_classifier       TEXT,
             FOREIGN KEY (order_id) REFERENCES orders(order_id)
         );
     """)
@@ -133,10 +147,37 @@ def save_orders(conn, raw_orders):
 
         inserted_orders += 1
         for item in o.get("order_items", []):
+            charges = item.get("item_charges", {})
+            attrs = item.get("attributes", {})
+            category = item.get("category_details", {}).get("category")
             try:
                 conn.execute(
-                    "INSERT INTO order_items (order_id, item_name, is_veg) VALUES (?, ?, ?)",
-                    (order_id, item.get("name"), item.get("is_veg")),
+                    """INSERT INTO order_items (
+                        order_id, item_name, is_veg, quantity, meal_quantity,
+                        base_price, final_price, subtotal, total,
+                        effective_item_price, item_total_discount, packing_charges,
+                        gst, service_charges, service_tax,
+                        category, veg_classifier
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        order_id,
+                        item.get("name"),
+                        item.get("is_veg"),
+                        item.get("quantity"),
+                        item.get("meal_quantity"),
+                        item.get("base_price"),
+                        item.get("final_price"),
+                        item.get("subtotal"),
+                        item.get("total"),
+                        item.get("effective_item_price"),
+                        item.get("item_total_discount"),
+                        item.get("packing_charges"),
+                        charges.get("GST"),
+                        charges.get("Service Charges"),
+                        charges.get("Service Tax"),
+                        category,
+                        attrs.get("vegClassifier"),
+                    ),
                 )
                 inserted_items += 1
             except sqlite3.Error as e:
