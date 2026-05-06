@@ -71,6 +71,9 @@ The API reports `total_orders: 999` but hard-stops at 45 orders (9 pages × 5 pe
 **CSRF token rotation**
 `auth.py` implements the full OTP flow for reference: Swiggy rotates the CSRF token after the OTP send step, requiring a second `GET swiggy.com` before the verify call. The `__SW` cookie must also be passed explicitly in the OTP send headers. Despite all this, the AWS WAF makes this flow non-functional for scripted use.
 
+**Mobile app API — considered, not pursued**
+The Swiggy mobile app likely calls a different internal API that may not have the same 45-order cap. In theory, routing phone traffic through an HTTPS proxy (mitmproxy, Charles, Proxyman) would let you observe those requests and compare pagination models. We chose not to go down that path — intercepting app traffic starts touching areas the app wasn't designed to expose, and for a personal analytics project that felt like the wrong trade-off. The web endpoint, used from your own browser session with your own cookies, is a reasonable boundary to stay within.
+
 ---
 
 ## Data captured
