@@ -2,7 +2,7 @@
 
 **Dataset:** 44 delivered orders · 102 items
 **Period:** 09 May 2025 → 25 Apr 2026
-**Generated:** 2026-05-06 11:31
+**Generated:** 2026-05-06 11:36
 
 > ⚠️ **Statistical caveat:** n=44 is a small sample.
 > All observations are descriptive only — patterns here reflect recent
@@ -311,5 +311,151 @@ that are not representative — check the "Items Ordered" column before drawing 
 ![](charts/08a_discount_pct_by_category.png)
 
 ![](charts/08b_base_vs_final_price.png)
+
+---
+
+## 9. Discount Percentage Distribution
+
+| Discount Range | Orders | % of Orders |
+| --- | --- | --- |
+| 0% (no discount) | 18 | 40.9 |
+| 1–10% | 2 | 4.5 |
+| 11–20% | 11 | 25.0 |
+| 21–30% | 7 | 15.9 |
+| >30% | 6 | 13.6 |
+
+**Observation:** 18 of 44 orders (41%) had zero discount.
+Only 6 orders had discounts exceeding 30%. Mean discount rate is
+12.8% and median is 14.1%.
+
+**Interpretation:** Discounts are common but mostly shallow — the bulk of orders fall in the 1–20% range rather than deep discount territory. Swiggy offers are reducing bills incrementally, not dramatically.
+The gap between mean and median indicates a few orders with very large discounts
+skew the average upward.
+
+⚠️ Orders with 0% discount may still have received order-level coupon discounts
+not captured in `item_total_discount`. Zero here means no item-level offer was applied.
+
+![](charts/09_discount_distribution.png)
+
+---
+
+## 10. Packing Charges Over Time
+
+| Month | Avg Packing/Order (₹) | Total Packing (₹) |
+| --- | --- | --- |
+| 2025-05 | 8.0 | 48.0 |
+| 2025-06 | 16.85 | 67.4 |
+| 2025-07 | 28.76 | 172.55 |
+| 2025-08 | 29.64 | 177.81 |
+| 2025-09 | 20.67 | 41.35 |
+| 2025-10 | 50.0 | 50.0 |
+| 2025-11 | 11.6 | 46.4 |
+| 2025-12 | 19.48 | 97.4 |
+| 2026-01 | 18.0 | 36.0 |
+| 2026-02 | 23.1 | 46.2 |
+| 2026-03 | 11.2 | 33.6 |
+| 2026-04 | 16.75 | 50.25 |
+
+**Observation:** Average packing charge is ₹19.70 per order (median ₹18.48).
+Total paid in packing across all orders: ₹866.96.
+11 orders had zero packing charges.
+
+**Interpretation:** Packing charges are consistently present and quietly add up — ₹867 paid purely for packaging is a non-trivial hidden cost over 44 orders. Restaurants that charge zero packing are comparatively cheaper for the same food price.
+Month-on-month variation shows whether ordering habits have shifted toward
+higher-packing-fee restaurants over time.
+
+⚠️ Packing charges vary by restaurant, not by Swiggy — some restaurants charge
+per item, others a flat fee. This metric reflects restaurant choice as much as
+frequency of ordering.
+
+![](charts/10_packing_charges_over_time.png)
+
+---
+
+## 11. Base Price vs Final Price (Scatter)
+
+**Observation:** 37 of 102 items sit on the diagonal (no discount).
+65 items fall below — meaning a discount was applied.
+The largest single-item discount was ₹140.00
+on 'Mughlai Grilled Chicken Rice Bowl with Omelette' (₹408 → ₹268).
+
+**Interpretation:** Items tightly clustered along the diagonal are full-price purchases —
+no active offer was running at order time. Items well below the diagonal represent
+genuine savings. A wide spread below the line indicates Swiggy promotions are
+inconsistently applied — some order sessions are much better value than others.
+
+⚠️ Each dot is one item row, not one order. An order with 3 items contributes 3 dots.
+High-priced items (top-right cluster) with no discount represent the biggest
+missed savings opportunities — worth checking if those restaurants offer deals
+at different times.
+
+![](charts/11_base_vs_final_price_scatter.png)
+
+---
+
+## 12. Orders with Unusually High Packing Charges
+
+**IQR method:** Q1=₹4.72, Q3=₹31.31, IQR=₹26.59,
+Outlier threshold = Q3 + 1.5×IQR = **₹71.19**
+
+**0 order(s) flagged as outliers:**
+
+_No outliers detected._
+
+**Observation:** 0 order(s) exceed the IQR outlier threshold of ₹71.19 for packing charges.
+Packing charges are consistent across all orders — no restaurant stands out as an outlier.
+
+**Interpretation:** High packing charges relative to order value are a quiet tax on delivery orders.
+A restaurant charging ₹50–80 in packing on a ₹200 order is effectively adding 25–40%
+to the menu price. These outliers are worth factoring into future restaurant choices.
+
+⚠️ IQR-based outlier detection works best on symmetric distributions. If packing charges
+are right-skewed (many zeros, few high values), the threshold may flag too few or too many
+orders. Always cross-reference with the "Packing % of Total" column for context.
+
+![](charts/12_packing_outliers.png)
+
+---
+
+## 13. Comfort-Food Index
+
+**Comfort foods** (items ordered more than once):
+
+| Item | Times Ordered | Total Spend (₹) |
+| --- | --- | --- |
+| Kerala Paratha | 5 | 371.41 |
+| Nandhana Special Andhra Single Meal | 5 | 1485.0 |
+| Boneless Chicken Parotta Combo | 3 | 548.51 |
+| Egg Curry [2 Eggs] | 3 | 396.64 |
+| Egg Masala | 3 | 620.0 |
+| Dal Makhani Rice Bowl | 3 | 450.52 |
+| Mughlai Grilled Chicken Rice Bowl with Omelette | 3 | 962.78 |
+| Schezwan Chicken Fried Rice | 3 | 730.37 |
+| Chicken Briyani | 2 | 709.0 |
+| Arabian Pulpy Grape Juice | 2 | 192.79 |
+| Garlic Naan | 2 | 128.87 |
+| Egg Biryani Combo | 2 | 311.82 |
+| Rasam | 2 | 79.8 |
+| Rose Falooda | 2 | 540.0 |
+
+| Metric | Value |
+| --- | --- |
+| Unique comfort-food items | 14 |
+| Orders containing ≥1 comfort food | 25 of 44 (56.8%) |
+| Spend on comfort foods | ₹7527.51 (42.4% of total food spend) |
+
+**Observation:** 14 items were ordered more than once, appearing in
+25 of 44 orders (56.8%).
+Comfort foods account for 42.4% of total food spend (₹7527.51).
+
+**Interpretation:** A high comfort-food index (57%) means ordering behaviour is habit-driven — you return to the same dishes repeatedly. This is normal and not inherently bad, but it does mean you may be missing out on variety and potentially better value elsewhere.
+The items that appear multiple times are your true staples — the dishes
+Swiggy delivery reliably delivers for you.
+
+⚠️ "Times ordered" counts distinct orders, not total quantity.
+If the same item appears twice in one order, it still counts as 1 here.
+An item ordered once is not necessarily disliked — it may simply be a one-off exploration.
+
+![](charts/13_comfort_food_index.png)
 
 ---

@@ -725,6 +725,367 @@ that are not representative — check the "Items Ordered" column before drawing 
 """)
 
 
+# ===========================================================================
+# 9. DISCOUNT PERCENTAGE DISTRIBUTION
+# ===========================================================================
+
+disc_pct = disc.copy()
+disc_pct["discount_pct"] = (disc_pct["total_discount"] /
+                             disc_pct["total_subtotal"] * 100).round(1)
+
+buckets = pd.cut(
+    disc_pct["discount_pct"],
+    bins=[-0.01, 0, 10, 20, 30, 100],
+    labels=["0% (no discount)", "1–10%", "11–20%", "21–30%", ">30%"]
+)
+bucket_counts = (buckets.value_counts()
+                 .reindex(["0% (no discount)", "1–10%", "11–20%", "21–30%", ">30%"])
+                 .reset_index()
+                 .rename(columns={"index": "Discount Range", "count": "Orders",
+                                   "discount_pct": "Orders"}))
+bucket_counts.columns = ["Discount Range", "Orders"]
+bucket_counts["% of Orders"] = (bucket_counts["Orders"] / n_orders * 100).round(1)
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+fig.suptitle(f"Discount % Distribution  (n={n_orders})", fontweight="bold")
+
+sns.histplot(disc_pct["discount_pct"], bins=15, kde=True,
+             ax=axes[0], color="mediumseagreen")
+axes[0].axvline(disc_pct["discount_pct"].mean(),
+                color="red", linestyle="--",
+                label=f"Mean {disc_pct['discount_pct'].mean():.1f}%")
+axes[0].axvline(disc_pct["discount_pct"].median(),
+                color="blue", linestyle="--",
+                label=f"Median {disc_pct['discount_pct'].median():.1f}%")
+axes[0].set_xlabel("Discount % per Order")
+axes[0].set_ylabel("Number of Orders")
+axes[0].set_title("Distribution of Discount %")
+axes[0].legend()
+
+axes[1].bar(bucket_counts["Discount Range"], bucket_counts["Orders"],
+            color=["#ccc", "#a8d8a8", "#5cb85c", "#2e8b2e", "#145214"])
+for i, (o, p) in enumerate(zip(bucket_counts["Orders"],
+                                bucket_counts["% of Orders"])):
+    axes[1].text(i, o + 0.1, f"{o}\n({p}%)", ha="center", fontsize=9)
+axes[1].set_xlabel("Discount Range")
+axes[1].set_ylabel("Number of Orders")
+axes[1].set_title("Orders by Discount Bucket")
+plt.setp(axes[1].xaxis.get_majorticklabels(), rotation=20, ha="right")
+
+plt.tight_layout()
+chart9 = save(fig, "09_discount_distribution.png")
+
+no_disc_orders   = int(bucket_counts[bucket_counts["Discount Range"] == "0% (no discount)"]["Orders"].iloc[0])
+deep_disc_orders = int(bucket_counts[bucket_counts["Discount Range"] == ">30%"]["Orders"].iloc[0])
+
+section(f"""## 9. Discount Percentage Distribution
+
+{md_table(bucket_counts)}
+
+**Observation:** {no_disc_orders} of {n_orders} orders ({no_disc_orders/n_orders*100:.0f}%) had zero discount.
+Only {deep_disc_orders} orders had discounts exceeding 30%. Mean discount rate is
+{disc_pct['discount_pct'].mean():.1f}% and median is {disc_pct['discount_pct'].median():.1f}%.
+
+**Interpretation:** {"Discounts are common but mostly shallow — the bulk of orders fall in the 1–20% range rather than deep discount territory. Swiggy offers are reducing bills incrementally, not dramatically." if disc_pct["discount_pct"].median() < 20 else "Discounts are deep and frequent — a large share of orders exceed 20% off, suggesting aggressive promotional activity on this account."}
+The gap between mean and median indicates a few orders with very large discounts
+skew the average upward.
+
+⚠️ Orders with 0% discount may still have received order-level coupon discounts
+not captured in `item_total_discount`. Zero here means no item-level offer was applied.
+
+![]({chart9})
+
+---
+""")
+
+
+# ===========================================================================
+# 10. PACKING CHARGES OVER TIME
+# ===========================================================================
+
+pack_per_order = (df_items
+                  .groupby("order_id")["packing_charges"]
+                  .sum()
+                  .reset_index()
+                  .rename(columns={"packing_charges": "packing_total"}))
+pack_over_time = (df_orders[["order_id", "order_time", "order_total", "month_year"]]
+                  .merge(pack_per_order, on="order_id"))
+pack_over_time["packing_pct"] = (pack_over_time["packing_total"] /
+                                  pack_over_time["order_total"] * 100).round(2)
+pack_over_time = pack_over_time.sort_values("order_time")
+
+monthly_pack = (pack_over_time
+                .groupby("month_year")
+                .agg(avg_packing=("packing_total", "mean"),
+                     total_packing=("packing_total", "sum"))
+                .reset_index())
+monthly_pack["avg_packing"] = monthly_pack["avg_packing"].round(2)
+monthly_pack["total_packing"] = monthly_pack["total_packing"].round(2)
+monthly_pack.columns = ["Month", "Avg Packing/Order (₹)", "Total Packing (₹)"]
+
+avg_pack        = pack_over_time["packing_total"].mean()
+median_pack     = pack_over_time["packing_total"].median()
+total_pack      = pack_over_time["packing_total"].sum()
+zero_pack_orders = (pack_over_time["packing_total"] == 0).sum()
+
+fig, axes = plt.subplots(2, 1, figsize=(13, 8))
+fig.suptitle("Packing Charges Over Time", fontweight="bold")
+
+axes[0].scatter(range(len(pack_over_time)), pack_over_time["packing_total"],
+                color="steelblue", alpha=0.6, s=50, label="Per order")
+axes[0].plot(range(len(pack_over_time)),
+             pack_over_time["packing_total"].rolling(5, min_periods=1).mean(),
+             color="red", linewidth=2, label="5-order rolling mean")
+axes[0].set_xlabel("Order sequence (oldest → newest)")
+axes[0].set_ylabel("Packing Charges (₹)")
+axes[0].set_title("Packing Charges per Order")
+axes[0].legend()
+axes[0].axhline(avg_pack, color="orange", linestyle="--",
+                label=f"Mean ₹{avg_pack:.0f}")
+
+axes[1].bar(monthly_pack["Month"], monthly_pack["Total Packing (₹)"],
+            color="coral", alpha=0.8)
+for i, v in enumerate(monthly_pack["Total Packing (₹)"]):
+    axes[1].text(i, v + 1, f"₹{v:.0f}", ha="center", fontsize=9)
+axes[1].set_xlabel("Month")
+axes[1].set_ylabel("Total Packing Charges (₹)")
+axes[1].set_title("Monthly Total Packing Charges")
+plt.setp(axes[1].xaxis.get_majorticklabels(), rotation=30, ha="right")
+
+plt.tight_layout()
+chart10 = save(fig, "10_packing_charges_over_time.png")
+
+section(f"""## 10. Packing Charges Over Time
+
+{md_table(monthly_pack)}
+
+**Observation:** Average packing charge is ₹{avg_pack:.2f} per order (median ₹{median_pack:.2f}).
+Total paid in packing across all orders: ₹{total_pack:.2f}.
+{zero_pack_orders} orders had zero packing charges.
+
+**Interpretation:** {"Packing charges are consistently present and quietly add up — ₹" + f"{total_pack:.0f}" + " paid purely for packaging is a non-trivial hidden cost over " + str(n_orders) + " orders. Restaurants that charge zero packing are comparatively cheaper for the same food price." if total_pack > 500 else "Packing charges are modest in this dataset — restaurants ordered from mostly absorb packaging costs."}
+Month-on-month variation shows whether ordering habits have shifted toward
+higher-packing-fee restaurants over time.
+
+⚠️ Packing charges vary by restaurant, not by Swiggy — some restaurants charge
+per item, others a flat fee. This metric reflects restaurant choice as much as
+frequency of ordering.
+
+![]({chart10})
+
+---
+""")
+
+
+# ===========================================================================
+# 11. BASE PRICE VS FINAL PRICE SCATTER
+# ===========================================================================
+
+scatter_df = df_items[["item_name", "base_price", "final_price",
+                        "item_total_discount", "veg_classifier", "category"]].copy()
+scatter_df = scatter_df[scatter_df["base_price"] > 0].copy()
+scatter_df["discounted"] = scatter_df["item_total_discount"] > 0
+
+color_map_vc = {"VEG": "#4CAF50", "NONVEG": "#F44336", "EGG": "#FF9800"}
+colors = scatter_df["veg_classifier"].map(color_map_vc).fillna("grey")
+
+max_price = max(scatter_df["base_price"].max(), scatter_df["final_price"].max()) * 1.05
+
+fig, ax = plt.subplots(figsize=(9, 7))
+for vc, grp in scatter_df.groupby("veg_classifier"):
+    ax.scatter(grp["base_price"], grp["final_price"],
+               color=color_map_vc.get(vc, "grey"),
+               label=vc, alpha=0.7, s=60, edgecolors="white", linewidth=0.5)
+ax.plot([0, max_price], [0, max_price], "k--", linewidth=1,
+        label="No discount (y = x)")
+ax.set_xlabel("Base Price (₹)  [menu price]")
+ax.set_ylabel("Final Price (₹)  [price paid]")
+ax.set_title("Base Price vs Final Price per Item\n(below diagonal = discounted)",
+             fontweight="bold")
+ax.set_xlim(0, max_price)
+ax.set_ylim(0, max_price)
+ax.legend(title="Type", fontsize=9)
+
+plt.tight_layout()
+chart11 = save(fig, "11_base_vs_final_price_scatter.png")
+
+on_diagonal  = (scatter_df["item_total_discount"] == 0).sum()
+off_diagonal = (scatter_df["item_total_discount"] > 0).sum()
+max_discount_item = scatter_df.loc[scatter_df["item_total_discount"].idxmax()]
+
+section(f"""## 11. Base Price vs Final Price (Scatter)
+
+**Observation:** {on_diagonal} of {len(scatter_df)} items sit on the diagonal (no discount).
+{off_diagonal} items fall below — meaning a discount was applied.
+The largest single-item discount was ₹{max_discount_item['item_total_discount']:.2f}
+on '{max_discount_item['item_name']}' (₹{max_discount_item['base_price']:.0f} → ₹{max_discount_item['final_price']:.0f}).
+
+**Interpretation:** Items tightly clustered along the diagonal are full-price purchases —
+no active offer was running at order time. Items well below the diagonal represent
+genuine savings. A wide spread below the line indicates Swiggy promotions are
+inconsistently applied — some order sessions are much better value than others.
+
+⚠️ Each dot is one item row, not one order. An order with 3 items contributes 3 dots.
+High-priced items (top-right cluster) with no discount represent the biggest
+missed savings opportunities — worth checking if those restaurants offer deals
+at different times.
+
+![]({chart11})
+
+---
+""")
+
+
+# ===========================================================================
+# 12. ORDERS WITH UNUSUALLY HIGH PACKING CHARGES (OUTLIER DETECTION)
+# ===========================================================================
+
+pack_iqr_df = pack_over_time[["order_id", "order_time", "packing_total",
+                               "order_total"]].copy()
+pack_iqr_df = pack_iqr_df.merge(
+    df_orders[["order_id", "restaurant_name"]], on="order_id")
+
+q1_p  = pack_iqr_df["packing_total"].quantile(0.25)
+q3_p  = pack_iqr_df["packing_total"].quantile(0.75)
+iqr_p = q3_p - q1_p
+fence = q3_p + 1.5 * iqr_p
+
+outliers    = pack_iqr_df[pack_iqr_df["packing_total"] > fence].sort_values(
+    "packing_total", ascending=False)
+non_outliers = pack_iqr_df[pack_iqr_df["packing_total"] <= fence]
+
+outlier_table = outliers[["restaurant_name", "order_time",
+                           "packing_total", "order_total"]].copy()
+outlier_table.columns = ["Restaurant", "Order Time",
+                          "Packing (₹)", "Order Total (₹)"]
+outlier_table["Packing % of Total"] = (
+    outlier_table["Packing (₹)"] / outlier_table["Order Total (₹)"] * 100
+).round(1).astype(str) + "%"
+
+fig, ax = plt.subplots(figsize=(11, 5))
+ax.scatter(range(len(non_outliers)), non_outliers["packing_total"],
+           color="steelblue", alpha=0.6, s=50, label="Normal")
+outlier_idx = pack_iqr_df.index[pack_iqr_df["packing_total"] > fence]
+ax.scatter(
+    [list(pack_iqr_df.index).index(i) for i in outlier_idx],
+    outliers["packing_total"],
+    color="red", s=80, zorder=5, label="Outlier (> Q3 + 1.5×IQR)"
+)
+ax.axhline(fence, color="red", linestyle="--",
+           label=f"Outlier threshold ₹{fence:.0f}")
+ax.axhline(q3_p, color="orange", linestyle=":",
+           label=f"Q3 ₹{q3_p:.0f}")
+ax.set_xlabel("Order index")
+ax.set_ylabel("Packing Charges (₹)")
+ax.set_title("Packing Charge Outlier Detection  (IQR method)", fontweight="bold")
+ax.legend(fontsize=9)
+plt.tight_layout()
+chart12 = save(fig, "12_packing_outliers.png")
+
+section(f"""## 12. Orders with Unusually High Packing Charges
+
+**IQR method:** Q1=₹{q1_p:.2f}, Q3=₹{q3_p:.2f}, IQR=₹{iqr_p:.2f},
+Outlier threshold = Q3 + 1.5×IQR = **₹{fence:.2f}**
+
+**{len(outliers)} order(s) flagged as outliers:**
+
+{md_table(outlier_table) if len(outliers) > 0 else "_No outliers detected._"}
+
+**Observation:** {len(outliers)} order(s) exceed the IQR outlier threshold of ₹{fence:.2f} for packing charges.
+{"The flagged orders stand out clearly — these restaurants are charging significantly more for packaging than your typical order." if len(outliers) > 0 else "Packing charges are consistent across all orders — no restaurant stands out as an outlier."}
+
+**Interpretation:** High packing charges relative to order value are a quiet tax on delivery orders.
+A restaurant charging ₹50–80 in packing on a ₹200 order is effectively adding 25–40%
+to the menu price. These outliers are worth factoring into future restaurant choices.
+
+⚠️ IQR-based outlier detection works best on symmetric distributions. If packing charges
+are right-skewed (many zeros, few high values), the threshold may flag too few or too many
+orders. Always cross-reference with the "Packing % of Total" column for context.
+
+![]({chart12})
+
+---
+""")
+
+
+# ===========================================================================
+# 13. COMFORT-FOOD INDEX
+# ===========================================================================
+
+item_freq = (df_items
+             .groupby("item_name")
+             .agg(times_ordered=("order_id", "nunique"),
+                  total_spend=("final_price", "sum"))
+             .reset_index()
+             .sort_values("times_ordered", ascending=False))
+
+repeat_items = item_freq[item_freq["times_ordered"] > 1]["item_name"].tolist()
+comfort_items_df = item_freq[item_freq["times_ordered"] > 1].copy()
+comfort_items_df["total_spend"] = comfort_items_df["total_spend"].round(2)
+comfort_items_df.columns = ["Item", "Times Ordered", "Total Spend (₹)"]
+
+orders_with_comfort = (df_items[df_items["item_name"].isin(repeat_items)]
+                       ["order_id"].nunique())
+comfort_index   = orders_with_comfort / n_orders * 100
+comfort_spend   = df_items[df_items["item_name"].isin(repeat_items)]["final_price"].sum()
+comfort_spend_pct = comfort_spend / df_items["final_price"].sum() * 100
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+fig.suptitle("Comfort-Food Index", fontweight="bold")
+
+# Repeat items bar chart
+top_comfort = comfort_items_df.head(10).sort_values("Times Ordered")
+axes[0].barh(top_comfort["Item"], top_comfort["Times Ordered"], color="coral")
+for i, v in enumerate(top_comfort["Times Ordered"]):
+    axes[0].text(v + 0.05, i, str(v), va="center", fontsize=9)
+axes[0].set_xlabel("Times Ordered")
+axes[0].set_title("Your Comfort Foods\n(items ordered more than once)")
+
+# Pie: comfort vs new items (by order count)
+axes[1].pie(
+    [orders_with_comfort, n_orders - orders_with_comfort],
+    labels=[f"Has comfort food\n{comfort_index:.1f}%",
+            f"All new items\n{100 - comfort_index:.1f}%"],
+    colors=["coral", "steelblue"],
+    autopct="%1.1f%%",
+    startangle=90,
+    pctdistance=0.75,
+)
+axes[1].set_title("Orders Containing a Comfort Food")
+
+plt.tight_layout()
+chart13 = save(fig, "13_comfort_food_index.png")
+
+section(f"""## 13. Comfort-Food Index
+
+**Comfort foods** (items ordered more than once):
+
+{md_table(comfort_items_df)}
+
+| Metric | Value |
+| --- | --- |
+| Unique comfort-food items | {len(repeat_items)} |
+| Orders containing ≥1 comfort food | {orders_with_comfort} of {n_orders} ({comfort_index:.1f}%) |
+| Spend on comfort foods | ₹{comfort_spend:.2f} ({comfort_spend_pct:.1f}% of total food spend) |
+
+**Observation:** {len(repeat_items)} items were ordered more than once, appearing in
+{orders_with_comfort} of {n_orders} orders ({comfort_index:.1f}%).
+Comfort foods account for {comfort_spend_pct:.1f}% of total food spend (₹{comfort_spend:.2f}).
+
+**Interpretation:** {"A high comfort-food index (" + f"{comfort_index:.0f}%" + ") means ordering behaviour is habit-driven — you return to the same dishes repeatedly. This is normal and not inherently bad, but it does mean you may be missing out on variety and potentially better value elsewhere." if comfort_index > 50 else "A relatively low comfort-food index suggests exploratory ordering behaviour — most orders involve new items. Repeat items that do appear carry strong preference signal."}
+The items that appear multiple times are your true staples — the dishes
+Swiggy delivery reliably delivers for you.
+
+⚠️ "Times ordered" counts distinct orders, not total quantity.
+If the same item appears twice in one order, it still counts as 1 here.
+An item ordered once is not necessarily disliked — it may simply be a one-off exploration.
+
+![]({chart13})
+
+---
+""")
+
+
 # ---------------------------------------------------------------------------
 # Write analysis.md
 # ---------------------------------------------------------------------------
