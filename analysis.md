@@ -2,7 +2,7 @@
 
 **Dataset:** 44 delivered orders · 102 items
 **Period:** 09 May 2025 → 25 Apr 2026
-**Generated:** 2026-05-06 11:20
+**Generated:** 2026-05-06 11:23
 
 > ⚠️ **Statistical caveat:** n=44 is a small sample.
 > All observations are descriptive only — patterns here reflect recent
@@ -240,57 +240,57 @@ order counts per month (avg 3 orders/month).
 
 | Category | Items Ordered | Avg Base Price (₹) | Avg Final Price (₹) | Discount % |
 | --- | --- | --- | --- | --- |
-| Breads & Rice | 1 | 97.0 | 84.0 | 56.7 |
+| Breads | 11 | 55.27 | 67.19 | 20.0 |
+| Beverages | 5 | 131.62 | 120.9 | 8.1 |
+| Starters | 5 | 81.2 | 73.62 | 9.3 |
+| Legendary Andhra Meals | 5 | 297.0 | 297.0 | 0.0 |
+| Kulambu With Curry Variety | 4 | 92.25 | 86.85 | 5.9 |
+| Main Course Curries | 4 | 182.5 | 146.66 | 19.6 |
+| Special's | 3 | 163.33 | 163.33 | 0.0 |
+| Dosa- Combo | 3 | 229.0 | 184.31 | 19.5 |
+| Chinese Bowl | 3 | 300.0 | 243.46 | 18.8 |
+| Parotta Combo | 3 | 229.0 | 182.84 | 20.2 |
+| Classic Bowls | 3 | 209.0 | 150.17 | 28.1 |
+| Lip Smacking Starters | 3 | 311.67 | 258.33 | 17.1 |
+| Signature Bowls | 2 | 408.0 | 347.39 | 14.9 |
+| BREADS & PAROTTAS | 2 | 54.5 | 65.69 | 16.8 |
+| Biryani Combo | 2 | 199.0 | 155.91 | 21.7 |
+| BIRYANI VARIETY | 2 | 417.0 | 337.76 | 19.0 |
+| Chappathi Combo | 2 | 199.0 | 164.84 | 17.2 |
+| Desserts | 2 | 99.0 | 75.52 | 23.7 |
+| Savorie 250 Gms | 2 | 145.0 | 145.0 | 0.0 |
+| Briyani (from The Original Kitchen Of Ambur) | 2 | 424.5 | 354.5 | 16.5 |
+| Chettinad Varieties | 2 | 115.0 | 115.0 | 0.0 |
+| Rice Bowls | 2 | 287.0 | 287.0 | 0.0 |
+| Main Course | 2 | 215.0 | 215.0 | 0.0 |
+| Signature Bowls - Wedding Specials | 1 | 408.0 | 268.0 | 34.3 |
+| Rice Combo | 1 | 139.0 | 104.6 | 24.7 |
 | Navratri Fasting Ala-Carte | 1 | 197.0 | 99.0 | 49.7 |
 | Chai | 1 | 148.0 | 88.63 | 40.1 |
-| Feeling Sandwiched | 1 | 176.0 | 105.38 | 40.1 |
-| Fried Rice | 1 | 290.0 | 189.31 | 34.7 |
-| Signature Bowls - Wedding Specials | 1 | 408.0 | 268.0 | 34.3 |
-| Classic Bowls | 3 | 209.0 | 150.17 | 28.1 |
+| Breads & Rice | 1 | 97.0 | 84.0 | 56.7 |
 | Snakes | 1 | 121.0 | 89.0 | 26.4 |
+| Fried Rice | 1 | 290.0 | 189.31 | 34.7 |
+| Feeling Sandwiched | 1 | 176.0 | 105.38 | 40.1 |
 | Stuffed Paratha combo | 1 | 164.0 | 123.41 | 24.8 |
-| Rice Combo | 1 | 139.0 | 104.6 | 24.7 |
-| Desserts | 2 | 99.0 | 75.52 | 23.7 |
-| Biryani Combo | 2 | 199.0 | 155.91 | 21.7 |
-| Parotta Combo | 3 | 229.0 | 182.84 | 20.2 |
-| Breads | 11 | 55.27 | 67.19 | 20.0 |
-| Main Course Curries | 4 | 182.5 | 146.66 | 19.6 |
-| Dosa- Combo | 3 | 229.0 | 184.31 | 19.5 |
-| BIRYANI VARIETY | 2 | 417.0 | 337.76 | 19.0 |
-| Chinese Bowl | 3 | 300.0 | 243.46 | 18.8 |
-| Chappathi Combo | 2 | 199.0 | 164.84 | 17.2 |
-| Korean Fried Rice Combo | 1 | 279.0 | 231.11 | 17.2 |
-| Soup | 1 | 165.0 | 136.62 | 17.2 |
-| Lip Smacking Starters | 3 | 311.67 | 258.33 | 17.1 |
-| BREADS & PAROTTAS | 2 | 54.5 | 65.69 | 16.8 |
-| Value Bowl | 1 | 249.0 | 207.05 | 16.8 |
-| Briyani (from The Original Kitchen Of Ambur) | 2 | 424.5 | 354.5 | 16.5 |
 | Non-Veg Curries | 1 | 297.0 | 249.0 | 16.2 |
 | Chinese | 1 | 290.0 | 244.06 | 15.8 |
+| Soup | 1 | 165.0 | 136.62 | 17.2 |
+| Chaat Varieties | 1 | 125.0 | 125.0 | 0.0 |
 | Chicken Main Course | 1 | 400.0 | 337.5 | 15.6 |
 | Chicken Dry & Gravy | 1 | 400.0 | 337.5 | 15.6 |
 | Indian Breads (from The Clay Oven) | 1 | 95.0 | 80.25 | 15.5 |
-| Signature Bowls | 2 | 408.0 | 347.39 | 14.9 |
-| Starters | 5 | 81.2 | 73.62 | 9.3 |
-| Beverages | 5 | 131.62 | 120.9 | 8.1 |
-| Kulambu With Curry Variety | 4 | 92.25 | 86.85 | 5.9 |
-| Chaat Varieties | 1 | 125.0 | 125.0 | 0.0 |
-| DOSA | 1 | 160.0 | 160.0 | 0.0 |
+| Korean Fried Rice Combo | 1 | 279.0 | 231.11 | 17.2 |
+| Value Bowl | 1 | 249.0 | 207.05 | 16.8 |
 | Chicken Biryani | 1 | 319.0 | 319.0 | 0.0 |
-| Chicken Boneless Biryani | 1 | 379.0 | 379.0 | 0.0 |
-| Chettinad Varieties | 2 | 115.0 | 115.0 | 0.0 |
-| Faloodas | 1 | 270.0 | 270.0 | 0.0 |
-| Evening Specials | 1 | 105.0 | 105.0 | 0.0 |
-| Flavour Fun Range | 1 | 278.0 | 278.0 | 0.0 |
+| DOSA | 1 | 160.0 | 160.0 | 0.0 |
 | Fruit Juices | 1 | 263.25 | 263.25 | 0.0 |
-| Main Course | 2 | 215.0 | 215.0 | 0.0 |
-| Legendary Andhra Meals | 5 | 297.0 | 297.0 | 0.0 |
+| Flavour Fun Range | 1 | 278.0 | 278.0 | 0.0 |
+| Evening Specials | 1 | 105.0 | 105.0 | 0.0 |
+| Faloodas | 1 | 270.0 | 270.0 | 0.0 |
+| Chicken Boneless Biryani | 1 | 379.0 | 379.0 | 0.0 |
 | IDLI | 1 | 180.0 | 180.0 | 0.0 |
 | Noodles | 1 | 290.0 | 290.0 | 0.0 |
-| Savorie 250 Gms | 2 | 145.0 | 145.0 | 0.0 |
 | Sandwiches | 1 | 195.75 | 195.75 | 0.0 |
-| Rice Bowls | 2 | 287.0 | 287.0 | 0.0 |
-| Special's | 3 | 163.33 | 163.33 | 0.0 |
 
 **Observation:** 'Breads & Rice' receives the highest discount
 at 56.7% off subtotal.

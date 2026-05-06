@@ -647,11 +647,14 @@ cat_disc["avg_base"]     = cat_disc["avg_base"].round(2)
 cat_disc["avg_final"]    = cat_disc["avg_final"].round(2)
 cat_disc = cat_disc.sort_values("discount_pct", ascending=False)
 
-cat_table = cat_disc.rename(columns={
-    "category": "Category", "items": "Items Ordered",
-    "avg_base": "Avg Base Price (₹)", "avg_final": "Avg Final Price (₹)",
-    "discount_pct": "Discount %",
-}).drop(columns=["total_discount", "total_subtotal"])
+cat_table = (cat_disc
+             .sort_values("items", ascending=False)
+             .rename(columns={
+                 "category": "Category", "items": "Items Ordered",
+                 "avg_base": "Avg Base Price (₹)", "avg_final": "Avg Final Price (₹)",
+                 "discount_pct": "Discount %",
+             })
+             .drop(columns=["total_discount", "total_subtotal"]))
 
 never_discounted = cat_disc[cat_disc["discount_pct"] == 0]["category"].tolist()
 most_discounted  = cat_disc.iloc[0]
